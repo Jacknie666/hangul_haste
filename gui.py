@@ -1,6 +1,6 @@
 # gui.py
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 from PIL import Image, ImageTk
 import threading
 import time
@@ -22,21 +22,28 @@ class SettingsWindow:
         tk.Label(self.window, text="Translation Display:", bg=BACKGROUND_COLOR, fg=TEXT_COLOR, font=FONT_NORMAL).pack(
             anchor='w')
 
-        self.chinese_var = tk.BooleanVar(value=SHOW_TRANSLATION["chinese"])
-        tk.Checkbutton(self.window, text="Show Chinese", variable=self.chinese_var,
-                       bg=BACKGROUND_COLOR, fg=TEXT_COLOR, selectcolor=PRIMARY_COLOR,
-                       command=self.update_settings).pack(anchor='w')
+        self.translation_var = tk.StringVar(value="none")
+        if SHOW_TRANSLATION["chinese"]:
+            self.translation_var.set("chinese")
+        elif SHOW_TRANSLATION["english"]:
+            self.translation_var.set("english")
 
-        self.english_var = tk.BooleanVar(value=SHOW_TRANSLATION["english"])
-        tk.Checkbutton(self.window, text="Show English", variable=self.english_var,
-                       bg=BACKGROUND_COLOR, fg=TEXT_COLOR, selectcolor=PRIMARY_COLOR,
-                       command=self.update_settings).pack(anchor='w')
+        tk.Radiobutton(self.window, text="None", variable=self.translation_var, value="none",
+                      bg=BACKGROUND_COLOR, fg=TEXT_COLOR, selectcolor=PRIMARY_COLOR,
+                      command=self.update_settings).pack(anchor='w')
+        tk.Radiobutton(self.window, text="Chinese", variable=self.translation_var, value="chinese",
+                      bg=BACKGROUND_COLOR, fg=TEXT_COLOR, selectcolor=PRIMARY_COLOR,
+                      command=self.update_settings).pack(anchor='w')
+        tk.Radiobutton(self.window, text="English", variable=self.translation_var, value="english",
+                      bg=BACKGROUND_COLOR, fg=TEXT_COLOR, selectcolor=PRIMARY_COLOR,
+                      command=self.update_settings).pack(anchor='w')
 
     def update_settings(self):
         """Update the global translation settings."""
         global SHOW_TRANSLATION
-        SHOW_TRANSLATION["chinese"] = self.chinese_var.get()
-        SHOW_TRANSLATION["english"] = self.english_var.get()
+        selected = self.translation_var.get()
+        SHOW_TRANSLATION["chinese"] = (selected == "chinese")
+        SHOW_TRANSLATION["english"] = (selected == "english")
         if self.callback:
             self.callback()
 
@@ -67,11 +74,17 @@ class TypingAppGUI:
     def _setup_widgets(self):
         """Creates and places all the widgets on the screen."""
         # Settings Button (top-left)
-        settings_frame = tk.Frame(self.root, bg=BACKGROUND_COLOR)
-        settings_frame.pack(anchor='nw', pady=(0, 10))
-        settings_btn = tk.Button(settings_frame, image=self.settings_icon, command=self.open_settings,
+        top_frame = tk.Frame(self.root, bg=BACKGROUND_COLOR)
+        top_frame.pack(fill=tk.X, pady=(0, 10))
+
+        settings_btn = tk.Button(top_frame, image=self.settings_icon, command=self.open_settings,
                                 bg=PRIMARY_COLOR, relief=tk.FLAT)
         settings_btn.pack(side=tk.LEFT)
+
+        # Next Button (top-right)
+        next_btn = tk.Button(top_frame, text="Next →", command=self.next_sentence,
+                            bg=PRIMARY_COLOR, fg=TEXT_COLOR, font=FONT_NORMAL)
+        next_btn.pack(side=tk.RIGHT)
 
         # Title
         self.title_label = tk.Label(self.root, text="Type the sentence below:",
@@ -135,13 +148,25 @@ class TypingAppGUI:
         """Open the settings window"""
         SettingsWindow(self.root, self.update_display)
 
+    def next_sentence(self):
+        """Skip to the next sentence."""
+        self.start_new_round()
+
     def update_display(self):
         """Update the display based on current settings"""
         current_sentence = self.logic.current_sentence_data
         if current_sentence:
             self.sentence_label.config(text=current_sentence["korean"])
-            self.chinese_label.config(text=current_sentence["chinese"] if SHOW_TRANSLATION["chinese"] else "")
-            self.english_label.config(text=current_sentence["english"] if SHOW_TRANSLATION["english"] else "")
+
+            if SHOW_TRANSLATION["chinese"]:
+                self.chinese_label.config(text=current_sentence["chinese"])
+                self.english_label.config(text="")
+            elif SHOW_TRANSLATION["english"]:
+                self.chinese_label.config(text="")
+                self.english_label.config(text=current_sentence["english"])
+            else:
+                self.chinese_label.config(text="")
+                self.english_label.config(text="")
 
     def update_timer(self):
         """Updates the timer display every second."""
