@@ -1,6 +1,8 @@
 # gui.py
 import tkinter as tk
 from tkinter import messagebox
+from PIL import Image, ImageTk
+import threading
 import time
 from config import *
 from logic import TypingLogic
@@ -10,10 +12,11 @@ from audio_manager import AudioManager
 class SettingsWindow:
     """Settings window for configuring the typing app."""
 
-    def __init__(self, parent):
+    def __init__(self, parent, callback):
         self.window = tk.Toplevel(parent)
         self.window.title("Settings")
         self.window.config(bg=BACKGROUND_COLOR, padx=20, pady=20)
+        self.callback = callback
 
         # Translation settings
         tk.Label(self.window, text="Translation Display:", bg=BACKGROUND_COLOR, fg=TEXT_COLOR, font=FONT_NORMAL).pack(
@@ -34,6 +37,8 @@ class SettingsWindow:
         global SHOW_TRANSLATION
         SHOW_TRANSLATION["chinese"] = self.chinese_var.get()
         SHOW_TRANSLATION["english"] = self.english_var.get()
+        if self.callback:
+            self.callback()
 
 
 class TypingAppGUI:
@@ -45,9 +50,15 @@ class TypingAppGUI:
         self.audio_manager = AudioManager()
         self.start_time = None
         self.timer_running = False
+        self.is_playing = False
+        self.audio_lock = threading.Lock()
 
         self.root.title("Hangul Haste - Korean Typing Practice")
         self.root.config(padx=50, pady=30, bg=BACKGROUND_COLOR)
+
+        # Load icons
+        self.settings_icon = ImageTk.PhotoImage(Image.open('setting_icon.png').resize((24, 24)))
+        self.play_icon = ImageTk.PhotoImage(Image.open('play_icon.png').resize((24, 24)))
 
         self._setup_widgets()
         self.start_new_round()
@@ -58,8 +69,8 @@ class TypingAppGUI:
         # Settings Button (top-left)
         settings_frame = tk.Frame(self.root, bg=BACKGROUND_COLOR)
         settings_frame.pack(anchor='nw', pady=(0, 10))
-        settings_btn = tk.Button(settings_frame, text="⚙", command=self.open_settings,
-                                 font=FONT_NORMAL, bg=PRIMARY_COLOR, fg=TEXT_COLOR)
+        settings_btn = tk.Button(settings_frame, image=self.settings_icon, command=self.open_settings,
+                                bg=PRIMARY_COLOR, relief=tk.FLAT)
         settings_btn.pack(side=tk.LEFT)
 
         # Title
@@ -78,10 +89,10 @@ class TypingAppGUI:
         self.sentence_label.pack(side=tk.LEFT)
 
         # Play Button
-        play_button = tk.Button(sentence_frame, text="▶", command=self.play_current_sentence,
-                                font=FONT_NORMAL, bg=PRIMARY_COLOR, fg=TEXT_COLOR)
-        play_button.pack(side=tk.LEFT, padx=(10, 0))
-        play_button.config(takefocus=False)
+        self.play_button = tk.Button(sentence_frame, image=self.play_icon, command=self.play_current_sentence,
+                                bg=PRIMARY_COLOR, relief=tk.FLAT)
+        self.play_button.pack(side=tk.LEFT, padx=(10, 0))
+        self.play_button.config(takefocus=False)
 
         # Translation Labels
         self.chinese_label = tk.Label(self.root, text="", font=FONT_SMALL,
@@ -98,29 +109,39 @@ class TypingAppGUI:
         self.input_entry.pack(pady=(0, 20), ipady=5)
         self.input_entry.bind("<Return>", self.check_answer)
 
-        # Bottom Frame for Stats and Timer
-        bottom_frame = tk.Frame(self.root, bg=BACKGROUND_COLOR)
-        bottom_frame.pack(fill=tk.X, pady=(10, 20))
+        # Stats Label
+        self.stats_label = tk.Label(self.root, text="WPM: 0 | Accuracy: 0%",
+                                   font=FONT_STATS, bg=BACKGROUND_COLOR, fg=TEXT_COLOR)
+        self.stats_label.pack(pady=(0, 10))
 
-        # Timer Display (left side)
-        self.timer_label = tk.Label(bottom_frame, text="Time: 0:00",
-                                    font=FONT_STATS, bg=BACKGROUND_COLOR, fg=TEXT_COLOR)
-        self.timer_label.pack(side=tk.LEFT)
+        # Timer Label (bottom-left)
+        self.timer_label = tk.Label(self.root, text="00:00", font=FONT_NORMAL,
+                                   bg=BACKGROUND_COLOR, fg=TEXT_COLOR)
+        self.timer_label.pack(side=tk.BOTTOM, anchor='sw')
 
-        # Stats Display (right side)
-        self.stats_label = tk.Label(bottom_frame, text="WPM: 0 | Accuracy: 0%",
-                                    font=FONT_STATS, bg=BACKGROUND_COLOR, fg=TEXT_COLOR)
-        self.stats_label.pack(side=tk.RIGHT)
+    def play_current_sentence(self):
+        if not self.is_playing:
+            with self.audio_lock:
+                self.is_playing = True
+                threading.Thread(target=self._play_audio_thread).start()
 
-        # New Sentence Button
-        self.new_sentence_button = tk.Button(self.root, text="New Sentence (Ctrl+N)",
-                                             command=self.start_new_round)
-        self.root.bind("<Control-n>", lambda event: self.start_new_round())
-        self.new_sentence_button.pack()
+    def _play_audio_thread(self):
+        try:
+            self.audio_manager.play_current_sentence()
+        finally:
+            self.is_playing = False
 
     def open_settings(self):
-        """Opens the settings window."""
-        SettingsWindow(self.root)
+        """Open the settings window"""
+        SettingsWindow(self.root, self.update_display)
+
+    def update_display(self):
+        """Update the display based on current settings"""
+        current_sentence = self.logic.current_sentence_data
+        if current_sentence:
+            self.sentence_label.config(text=current_sentence["korean"])
+            self.chinese_label.config(text=current_sentence["chinese"] if SHOW_TRANSLATION["chinese"] else "")
+            self.english_label.config(text=current_sentence["english"] if SHOW_TRANSLATION["english"] else "")
 
     def update_timer(self):
         """Updates the timer display every second."""
@@ -138,12 +159,12 @@ class TypingAppGUI:
 
         # Update translation labels based on settings
         if SHOW_TRANSLATION["chinese"]:
-            self.chinese_label.config(text=f"中文: {new_sentence['chinese']}")
+            self.chinese_label.config(text=new_sentence["chinese"])
         else:
             self.chinese_label.config(text="")
 
         if SHOW_TRANSLATION["english"]:
-            self.english_label.config(text=f"English: {new_sentence['english']}")
+            self.english_label.config(text=new_sentence["english"])
         else:
             self.english_label.config(text="")
 
@@ -169,8 +190,3 @@ class TypingAppGUI:
         else:
             messagebox.showerror("Incorrect", "Try again! Your input doesn't match.")
             self.input_entry.focus_set()
-
-    def play_current_sentence(self):
-        """Plays the audio for the current sentence."""
-        self.audio_manager.play_audio()
-        self.input_entry.focus_set()
