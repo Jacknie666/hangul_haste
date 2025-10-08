@@ -178,29 +178,31 @@ class TypingAppGUI:
         self.root.after(1000, self.update_timer)
 
     def start_new_round(self):
-        """Starts a new typing round."""
+        """Starts a new typing round with pre-loaded content."""
         new_sentence = self.logic.start_new_test()
-        self.sentence_label.config(text=new_sentence["korean"])
+        if "korean" in new_sentence:
+            self.sentence_label.config(text=new_sentence["korean"])
+            # Pre-generate audio for current sentence
+            self.audio_manager.generate_audio(new_sentence["korean"])
 
-        # Update translation labels based on settings
-        if SHOW_TRANSLATION["chinese"]:
-            self.chinese_label.config(text=new_sentence["chinese"])
-        else:
-            self.chinese_label.config(text="")
+            # Update translation labels based on settings
+            if SHOW_TRANSLATION["chinese"]:
+                self.chinese_label.config(text=new_sentence["chinese"])
+            else:
+                self.chinese_label.config(text="")
 
-        if SHOW_TRANSLATION["english"]:
-            self.english_label.config(text=new_sentence["english"])
-        else:
-            self.english_label.config(text="")
+            if SHOW_TRANSLATION["english"]:
+                self.english_label.config(text=new_sentence["english"])
+            else:
+                self.english_label.config(text="")
 
-        self.input_entry.delete(0, tk.END)
-        self.stats_label.config(text="WPM: 0 | Accuracy: 0%")
-        self.audio_manager.generate_audio(new_sentence["korean"])
-        self.input_entry.focus_set()
+            self.input_entry.delete(0, tk.END)
+            self.stats_label.config(text="WPM: 0 | Accuracy: 0%")
+            self.input_entry.focus_set()
 
-        # Reset timer
-        self.start_time = time.time()
-        self.timer_running = True
+            # Reset timer
+            self.start_time = time.time()
+            self.timer_running = True
 
     def check_answer(self, event=None):
         """Called when the user presses Enter."""

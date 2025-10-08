@@ -12,16 +12,21 @@ class TypingLogic:
         self.wpm = 0
         self.accuracy = 0
         self.start_time = None
+        self.load_next_sentence()  # Pre-load the first sentence
 
-    def start_new_test(self):
-        """Starts a new typing test with a random sentence."""
+    def load_next_sentence(self):
+        """Loads the next sentence from the provider."""
         self.current_sentence_data = self.sentence_provider.get_random_sentence()
-        self.current_sentence = self.current_sentence_data["text"]["korean"]  # Store only Korean text for comparison
+        self.current_sentence = self.current_sentence_data["text"]["korean"]
         return {
             "korean": self.current_sentence_data["text"]["korean"],
             "chinese": self.current_sentence_data["text"]["chinese"],
             "english": self.current_sentence_data["text"]["english"]
         }
+
+    def start_new_test(self):
+        """Starts a new typing test with the pre-loaded sentence."""
+        return self.load_next_sentence()
 
     def check_input(self, user_input):
         """Checks if the user's input matches the current sentence."""
