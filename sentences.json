@@ -1,0 +1,65 @@
+[
+    {
+        "id": 1,
+        "text": {
+            "korean": "안녕하세요, 만나서 반갑습니다.",
+            "chinese": "你好，很高兴见到你。",
+            "english": "Hello, nice to meet you."
+        },
+        "difficulty": "easy"
+    },
+    {
+        "id": 2,
+        "text": {
+            "korean": "이것은 한국어 타자 연습 프로그램입니다.",
+            "chinese": "这是一个韩语打字练习程序。",
+            "english": "This is a Korean typing practice program."
+        },
+        "difficulty": "medium"
+    },
+    {
+        "id": 3,
+        "text": {
+            "korean": "정말로 아름다운 밤하늘이네요.",
+            "chinese": "真是美丽的夜空。",
+            "english": "It's a really beautiful night sky."
+        },
+        "difficulty": "medium"
+    },
+    {
+        "id": 4,
+        "text": {
+            "korean": "백문이 불여일견이라는 속담이 있습니다.",
+            "chinese": "有句俗话说，百闻不如一见。",
+            "english": "There is a saying that seeing is believing."
+        },
+        "difficulty": "hard"
+    },
+    {
+        "id": 5,
+        "text": {
+            "korean": "오늘 날씨가 좋아요.",
+            "chinese": "今天天气很好。",
+            "english": "The weather is nice today."
+        },
+        "difficulty": "easy"
+    },
+    {
+        "id": 6,
+        "text": {
+            "korean": "한국어 공부해요.",
+            "chinese": "学习韩语。",
+            "english": "I study Korean."
+        },
+        "difficulty": "medium"
+    },
+    {
+        "id": 7,
+        "text": {
+            "korean": "맛있는 음식이에요.",
+            "chinese": "很好吃的食物。",
+            "english": "It's delicious food."
+        },
+        "difficulty": "medium"
+    }
+]
