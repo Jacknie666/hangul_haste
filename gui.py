@@ -67,6 +67,9 @@ class TypingAppGUI:
         self.settings_icon = ImageTk.PhotoImage(Image.open('setting_icon.png').resize((24, 24)))
         self.play_icon = ImageTk.PhotoImage(Image.open('play_icon.png').resize((24, 24)))
 
+        self.korean_chars = []  # Store character labels
+        self.last_input_length = 0
+
         self._setup_widgets()
         self.start_new_round()
         self.update_timer()
@@ -91,20 +94,19 @@ class TypingAppGUI:
                                     font=FONT_NORMAL, bg=BACKGROUND_COLOR, fg=TEXT_COLOR)
         self.title_label.pack(pady=(0, 20))
 
-        # Sentence Display Frame
-        sentence_frame = tk.Frame(self.root, bg=BACKGROUND_COLOR)
-        sentence_frame.pack(pady=(0, 5))
+        # Main sentence display container
+        self.sentence_display_frame = tk.Frame(self.root, bg=BACKGROUND_COLOR)
+        self.sentence_display_frame.pack(pady=(0, 5))
 
-        # Korean Sentence Display
-        self.sentence_label = tk.Label(sentence_frame, text="",
-                                       font=FONT_LARGE, bg=BACKGROUND_COLOR, fg=PRIMARY_COLOR,
-                                       wraplength=600)
-        self.sentence_label.pack(side=tk.LEFT)
+        # Character display frame (on the left)
+        self.char_frame = tk.Frame(self.sentence_display_frame, bg=BACKGROUND_COLOR)
+        self.char_frame.pack(side=tk.LEFT)
 
-        # Play Button
-        self.play_button = tk.Button(sentence_frame, image=self.play_icon, command=self.play_current_sentence,
-                                bg=PRIMARY_COLOR, relief=tk.FLAT)
-        self.play_button.pack(side=tk.LEFT, padx=(10, 0))
+        # Play Button (on the right)
+        self.play_button = tk.Button(self.sentence_display_frame, image=self.play_icon,
+                                   command=self.play_current_sentence,
+                                   bg=PRIMARY_COLOR, relief=tk.FLAT)
+        self.play_button.pack(side=tk.RIGHT)
         self.play_button.config(takefocus=False)
 
         # Translation Labels
@@ -121,6 +123,8 @@ class TypingAppGUI:
                                     bg=INPUT_BG_COLOR, fg=TEXT_COLOR, insertbackground=TEXT_COLOR)
         self.input_entry.pack(pady=(0, 20), ipady=5)
         self.input_entry.bind("<Return>", self.check_answer)
+        # Modify input entry to bind key events
+        self.input_entry.bind('<KeyRelease>', self.on_input_change)
 
         # Stats Label
         self.stats_label = tk.Label(self.root, text="WPM: 0 | Accuracy: 0%",
@@ -168,6 +172,44 @@ class TypingAppGUI:
                 self.chinese_label.config(text="")
                 self.english_label.config(text="")
 
+    def update_character_display(self, text):
+        """Updates the character display with individual labels."""
+        # Clear existing character labels
+        for label in self.korean_chars:
+            label.destroy()
+        self.korean_chars.clear()
+
+        # Create new character labels
+        for char in text:
+            char_label = tk.Label(self.char_frame, text=char,
+                                font=FONT_LARGE,
+                                bg=BACKGROUND_COLOR,
+                                fg=TEXT_COLOR)
+            char_label.pack(side=tk.LEFT)
+            self.korean_chars.append(char_label)
+
+    def on_input_change(self, event=None):
+        """Handle input changes and update character colors."""
+        current_input = self.input_entry.get()
+
+        # Skip if the length hasn't changed (e.g., for arrow keys)
+        if len(current_input) == self.last_input_length and event.keysym in ['Left', 'Right', 'Up', 'Down']:
+            return
+
+        self.last_input_length = len(current_input)
+
+        # Get validation results
+        validation = self.logic.validate_partial_input(current_input)
+
+        # Update character colors
+        for i, (char_label, is_correct) in enumerate(zip(self.korean_chars, validation)):
+            if is_correct is True:
+                char_label.config(fg=CORRECT_COLOR)
+            elif is_correct is False:
+                char_label.config(fg=INCORRECT_COLOR)
+            else:  # None (pending)
+                char_label.config(fg=TEXT_COLOR)
+
     def update_timer(self):
         """Updates the timer display every second."""
         if self.start_time and self.timer_running:
@@ -181,9 +223,8 @@ class TypingAppGUI:
         """Starts a new typing round with pre-loaded content."""
         new_sentence = self.logic.start_new_test()
         if "korean" in new_sentence:
-            self.sentence_label.config(text=new_sentence["korean"])
-            # Pre-generate audio for current sentence
-            self.audio_manager.generate_audio(new_sentence["korean"])
+            # Update character display
+            self.update_character_display(new_sentence["korean"])
 
             # Update translation labels based on settings
             if SHOW_TRANSLATION["chinese"]:
@@ -204,6 +245,9 @@ class TypingAppGUI:
             self.start_time = time.time()
             self.timer_running = True
 
+            # Pre-generate audio for current sentence (but don't play automatically)
+            self.audio_manager.generate_audio(new_sentence["korean"])
+
     def check_answer(self, event=None):
         """Called when the user presses Enter."""
         user_input = self.input_entry.get()
@@ -211,9 +255,8 @@ class TypingAppGUI:
 
         if is_correct:
             self.stats_label.config(text=f"WPM: {self.logic.wpm} | Accuracy: {self.logic.accuracy}%")
-            messagebox.showinfo("Correct!", "Good job! Playing audio...")
-            self.audio_manager.play_audio()
+            messagebox.showinfo("Correct!", "축하해요 🎉")  # Updated feedback message
             self.start_new_round()
         else:
-            messagebox.showerror("Incorrect", "Try again! Your input doesn't match.")
+            messagebox.showerror("Incorrect", "Try again!")
             self.input_entry.focus_set()

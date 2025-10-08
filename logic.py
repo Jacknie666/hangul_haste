@@ -31,3 +31,20 @@ class TypingLogic:
     def check_input(self, user_input):
         """Checks if the user's input matches the current sentence."""
         return user_input.strip() == self.current_sentence.strip()
+
+    def validate_partial_input(self, user_input):
+        """Validates partial input and returns correctly typed characters."""
+        target = self.current_sentence
+        correct_chars = []
+
+        for i, char in enumerate(user_input):
+            if i < len(target) and char == target[i]:
+                correct_chars.append(True)
+            else:
+                correct_chars.append(False)
+
+        # Add remaining characters as pending
+        while len(correct_chars) < len(target):
+            correct_chars.append(None)
+
+        return correct_chars
